@@ -195,6 +195,7 @@ def package(build, qt, output, cache, tag):
         notices = runtime / 'opt/qt/licenses'
         licenses_from_sources(output, notices)
         shutil.copyfile(ripes / 'LICENSE', notices / 'Ripes-MIT.txt')
+        shutil.copyfile(repo / 'LICENSE', notices / 'grader-MIT.txt')
         (notices / 'README.txt').write_text((HERE / 'THIRD-PARTY-NOTICES.txt').read_text())
         manifest = {
             'schema_version': 1, 'tag': tag, 'autograder_commit': parent, 'ripes_commit': revision,
@@ -218,6 +219,7 @@ def package(build, qt, output, cache, tag):
             target = integration / 'autograder' / file.relative_to(ROOT)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(file, target)
+        shutil.copyfile(repo / 'LICENSE', integration / 'LICENSE')
         archive(integration, output / f'moodle-integration-{tag}.tar.gz')
 
         export_git(ripes, source_tree / 'Ripes')
@@ -228,7 +230,9 @@ def package(build, qt, output, cache, tag):
         for file in HERE.iterdir():
             if file.is_file():
                 shutil.copyfile(file, recipes / file.name)
+        shutil.copyfile(repo / 'LICENSE', recipes / 'LICENSE')
         archive(source_tree, output / f'ripes-corresponding-source-{revision[:7]}.tar.gz')
+        shutil.copyfile(repo / 'LICENSE', output / 'LICENSE')
         notice_text = (HERE / 'THIRD-PARTY-NOTICES.txt').read_text()
         (output / 'THIRD-PARTY-NOTICES.txt').write_text(notice_text)
         # Keep verify.sh standalone, as in the previous delivery. The maintained

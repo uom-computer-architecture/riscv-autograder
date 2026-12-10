@@ -31,4 +31,6 @@ python3 autograder/scripts/check_publication.py
 
 ## Contributions and licensing
 
-Keep changes independent of any institution's assessments. Use synthetic inputs and expected results in bug reports and tests. Third-party licenses and source distribution requirements are documented in `autograder/release/THIRD-PARTY-NOTICES.txt`. A license for the grader's own code has not yet been assigned.
+The grader's original code is licensed under the [MIT license](LICENSE). Ripes, Qt, CodeRunner and other third-party components retain their own licenses, including the applicable upstream terms for the CodeRunner patches. See `autograder/release/THIRD-PARTY-NOTICES.txt` for those terms and source distribution requirements.
+
+Keep changes independent of any institution's assessments. Use synthetic inputs and expected results in bug reports and tests.
