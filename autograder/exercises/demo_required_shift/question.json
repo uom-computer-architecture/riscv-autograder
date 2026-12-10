@@ -1,0 +1,38 @@
+{
+  "title": "Synthetic executed shift",
+  "prompt": "Return a1 times 4 plus 3 in a0. Execute sll or slli for each input.",
+  "config": {
+    "lane": "registers",
+    "processor": "RV32_SS",
+    "max_cycles": 500,
+    "inputs": {
+      "a1": {
+        "type": "register"
+      }
+    },
+    "reg_outputs": [
+      "a0"
+    ],
+    "source_prologue": ".text\n_grader_entry:\n    jal ra, main\n    li a7, 93\n    ecall\n",
+    "require_any_instruction": [
+      "sll",
+      "slli"
+    ]
+  },
+  "tests": [
+    {
+      "a1": 2
+    },
+    {
+      "a1": -3
+    },
+    {
+      "a1": 0
+    }
+  ],
+  "expected": [
+    "a0 = 11\nrequired instruction: yes",
+    "a0 = -9\nrequired instruction: yes",
+    "a0 = 3\nrequired instruction: yes"
+  ]
+}

@@ -1,0 +1,263 @@
+<?xml version='1.0' encoding='utf-8'?>
+<quiz>
+  <question type="coderunner">
+    <name>
+      <text>Synthetic memory checkpoint</text>
+    </name>
+    <questiontext format="html">
+      <text>Store seed + 9 in cell, mark the next instruction with # @checkpoint stored, then clear cell and exit.</text>
+    </questiontext>
+    <defaultgrade>3</defaultgrade>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <coderunnertype>riscv_ripes</coderunnertype>
+    <prototypetype>0</prototypetype>
+    <allornothing>0</allornothing>
+    <penaltyregime>10, 20, ...</penaltyregime>
+    <precheck>2</precheck>
+    <displayfeedback>1</displayfeedback>
+    <answerboxlines>24</answerboxlines>
+    <acelang />
+    <templateparams>{"lane": "abi", "processor": "RV32_SS", "max_cycles": 500, "inputs": {"seed": {"type": "word"}}, "outputs": {"cell": {"type": "word"}}, "checkpoints": {"stored": {"outputs": {"cell": {"type": "word"}}}}}</templateparams>
+    <answer>.data
+seed: .word 0
+cell: .word 0
+.text
+la t0,seed
+lw t1,0(t0)
+addi t1,t1,9
+la t0,cell
+sw t1,0(t0)
+# @checkpoint stored
+sw zero,0(t0)
+li a7,93
+ecall
+</answer>
+    <answerpreload>.text
+# Add your instructions here.
+li a7,93
+ecall
+</answerpreload>
+    <validateonsave>1</validateonsave>
+    <testcases>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode>
+          <text>{"seed": 4}</text>
+        </testcode>
+        <stdin>
+          <text />
+        </stdin>
+        <expected>
+          <text>cell = 0
+Checkpoint stored (visit 1)
+cell = 13</text>
+        </expected>
+        <extra>
+          <text />
+        </extra>
+        <display>
+          <text>SHOW</text>
+        </display>
+      </testcase>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode>
+          <text>{"seed": -12}</text>
+        </testcode>
+        <stdin>
+          <text />
+        </stdin>
+        <expected>
+          <text>cell = 0
+Checkpoint stored (visit 1)
+cell = -3</text>
+        </expected>
+        <extra>
+          <text />
+        </extra>
+        <display>
+          <text>SHOW</text>
+        </display>
+      </testcase>
+      <testcase testtype="0" useasexample="0" hiderestiffail="0" mark="1.0000000">
+        <testcode>
+          <text>{"seed": 0}</text>
+        </testcode>
+        <stdin>
+          <text />
+        </stdin>
+        <expected>
+          <text>cell = 0
+Checkpoint stored (visit 1)
+cell = 9</text>
+        </expected>
+        <extra>
+          <text />
+        </extra>
+        <display>
+          <text>HIDE</text>
+        </display>
+      </testcase>
+    </testcases>
+  </question>
+  <question type="coderunner">
+    <name>
+      <text>Synthetic register offset</text>
+    </name>
+    <questiontext format="html">
+      <text>Return a1 + 11 in a0 from main. These inputs are synthetic regression fixtures.&lt;p&gt;All inputs within a row must pass to earn that row's mark. Partial credit is between rows.&lt;/p&gt;</text>
+    </questiontext>
+    <defaultgrade>2</defaultgrade>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <coderunnertype>riscv_ripes</coderunnertype>
+    <prototypetype>0</prototypetype>
+    <allornothing>0</allornothing>
+    <penaltyregime>10, 20, ...</penaltyregime>
+    <precheck>2</precheck>
+    <displayfeedback>1</displayfeedback>
+    <answerboxlines>24</answerboxlines>
+    <acelang />
+    <templateparams>{"lane": "registers", "processor": "RV32_SS", "max_cycles": 500, "inputs": {"a1": {"type": "register"}}, "reg_outputs": ["a0"], "source_prologue": ".text\n_grader_entry:\n    jal ra, main\n    li a7, 93\n    ecall\n"}</templateparams>
+    <answer>.globl main
+main:
+    addi a0,a1,11
+    ret
+</answer>
+    <answerpreload>.globl main
+main:
+    # Add your instructions here.
+    ret
+</answerpreload>
+    <validateonsave>1</validateonsave>
+    <testcases>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode>
+          <text>[{"a1": 2}, {"a1": -6}]</text>
+        </testcode>
+        <stdin>
+          <text />
+        </stdin>
+        <expected>
+          <text>Case 1:
+a0 = 13
+Case 2:
+a0 = 5</text>
+        </expected>
+        <extra>
+          <text />
+        </extra>
+        <display>
+          <text>SHOW</text>
+        </display>
+      </testcase>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode>
+          <text>[{"a1": 0}, {"a1": 13}]</text>
+        </testcode>
+        <stdin>
+          <text />
+        </stdin>
+        <expected>
+          <text>Case 1:
+a0 = 11
+Case 2:
+a0 = 24</text>
+        </expected>
+        <extra>
+          <text />
+        </extra>
+        <display>
+          <text>SHOW</text>
+        </display>
+      </testcase>
+    </testcases>
+  </question>
+  <question type="coderunner">
+    <name>
+      <text>Synthetic executed shift</text>
+    </name>
+    <questiontext format="html">
+      <text>Return a1 times 4 plus 3 in a0. Execute sll or slli for each input.</text>
+    </questiontext>
+    <defaultgrade>3</defaultgrade>
+    <penalty>0</penalty>
+    <hidden>0</hidden>
+    <coderunnertype>riscv_ripes</coderunnertype>
+    <prototypetype>0</prototypetype>
+    <allornothing>0</allornothing>
+    <penaltyregime>10, 20, ...</penaltyregime>
+    <precheck>2</precheck>
+    <displayfeedback>1</displayfeedback>
+    <answerboxlines>24</answerboxlines>
+    <acelang />
+    <templateparams>{"lane": "registers", "processor": "RV32_SS", "max_cycles": 500, "inputs": {"a1": {"type": "register"}}, "reg_outputs": ["a0"], "source_prologue": ".text\n_grader_entry:\n    jal ra, main\n    li a7, 93\n    ecall\n", "require_any_instruction": ["sll", "slli"]}</templateparams>
+    <answer>.globl main
+main:
+    slli a0,a1,2
+    addi a0,a0,3
+    ret
+</answer>
+    <answerpreload>.globl main
+main:
+    # Add your instructions here.
+    ret
+</answerpreload>
+    <validateonsave>1</validateonsave>
+    <testcases>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode>
+          <text>{"a1": 2}</text>
+        </testcode>
+        <stdin>
+          <text />
+        </stdin>
+        <expected>
+          <text>a0 = 11
+required instruction: yes</text>
+        </expected>
+        <extra>
+          <text />
+        </extra>
+        <display>
+          <text>SHOW</text>
+        </display>
+      </testcase>
+      <testcase testtype="0" useasexample="1" hiderestiffail="0" mark="1.0000000">
+        <testcode>
+          <text>{"a1": -3}</text>
+        </testcode>
+        <stdin>
+          <text />
+        </stdin>
+        <expected>
+          <text>a0 = -9
+required instruction: yes</text>
+        </expected>
+        <extra>
+          <text />
+        </extra>
+        <display>
+          <text>SHOW</text>
+        </display>
+      </testcase>
+      <testcase testtype="0" useasexample="0" hiderestiffail="0" mark="1.0000000">
+        <testcode>
+          <text>{"a1": 0}</text>
+        </testcode>
+        <stdin>
+          <text />
+        </stdin>
+        <expected>
+          <text>a0 = 3
+required instruction: yes</text>
+        </expected>
+        <extra>
+          <text />
+        </extra>
+        <display>
+          <text>HIDE</text>
+        </display>
+      </testcase>
+    </testcases>
+  </question>
+</quiz>

@@ -1,0 +1,59 @@
+# Extends the standard trampgeek/jobeinabox Jobe sandbox with the ripes-cli
+# binary (built by Dockerfile.ripes) and the Qt 6.10.3 runtime it was linked
+# against. No RISC-V C toolchain: this grader assembles, it does not compile.
+# Jobe's own native C support is untouched and still available to ordinary
+# CodeRunner C questions, for ordinary C questions.
+#
+# It deliberately contains NO lab data and NO grading harness. The image holds
+# capability; Moodle holds curriculum. Test vectors, expected outputs, the
+# reference solution, the starter and the harness itself all live in the
+# CodeRunner question (the harness as prototype support files) and travel to
+# Jobe in the request. That is what lets a TA add or edit a lab entirely from
+# the Moodle question editor: this image is rebuilt only when the Ripes fork
+# is re-versioned, never for a curriculum change.
+#
+# This is also deliberately NOT a custom Jobe language plugin -- per
+# docs/architecture.md section 2, grading runs as an ordinary
+# python3 Jobe job that shells out to ripes-cli. Zero Jobe/PHP source
+# changes; only the sandbox environment gains a new binary.
+#
+# Build (from autograder/, after building riscv-ripes-cli:8e5c6aa). Tag with the
+# Ripes commit the binary was built from, not a floating ":poc" -- the tag is
+# the determinism claim in docs/architecture.md section 7:
+#   docker build -f container/Dockerfile.jobe -t riscv-jobe:8e5c6aa .
+
+FROM riscv-ripes-cli:8e5c6aa AS ripes
+
+# Freeze the Jobe environment used by the diagnostic regressions: the floating
+# latest tag moved from Ubuntu 24.04/Python 3.12 to Ubuntu 26.04/Python 3.14.
+# Simulator commit tags alone cannot identify a mutable sandbox environment.
+FROM trampgeek/jobeinabox@sha256:b442c8e63f016ff33aa2b6f28c36abc8ebd30cbb39e8e025cadeec2107c5ce85
+LABEL org.opencontainers.image.ripes.revision="8e5c6aae41e3812867e783a15b0b890581f8bb73"
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV QT_QPA_PLATFORM=offscreen
+
+# Use the Qt runtime copied from the build image. An ambient distro Qt may
+# be incompatible with the simulator even when it has the same sonames.
+# Qt runtime deps only. No python3-pip / PyYAML: the harness is stdlib-only
+# (lab config arrives as JSON from the question's template parameters), and
+# jobeinabox already ships the python3 that runs it.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      libgl1 libopengl0 libegl1 libglx0 libgbm1 libxkbcommon-x11-0 libpulse0 \
+      libfontconfig1 libfreetype6 libdbus-1-3 libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=ripes /opt/qt/lib /opt/qt/lib
+COPY --from=ripes /opt/qt/plugins /opt/qt/plugins
+ENV LD_LIBRARY_PATH=/opt/qt/lib
+ENV QT_PLUGIN_PATH=/opt/qt/plugins
+
+COPY --from=ripes /usr/local/bin/ripes-cli /usr/local/bin/ripes-cli
+
+ENV RIPES_CLI_PATH=/usr/local/bin/ripes-cli
+
+# Nothing is COPYed from harness/ or labs/ on purpose. CodeRunner uploads the
+# harness modules into each job's scratch working directory as support files
+# (write-protected there, so a submission cannot tamper with them), and the
+# lab's config and test vectors arrive in the rendered template. Adding a lab
+# therefore never touches this image.

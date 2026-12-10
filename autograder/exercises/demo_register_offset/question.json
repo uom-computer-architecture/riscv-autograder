@@ -1,0 +1,40 @@
+{
+  "title": "Synthetic register offset",
+  "prompt": "Return a1 + 11 in a0 from main. These inputs are synthetic regression fixtures.",
+  "config": {
+    "lane": "registers",
+    "processor": "RV32_SS",
+    "max_cycles": 500,
+    "inputs": {
+      "a1": {
+        "type": "register"
+      }
+    },
+    "reg_outputs": [
+      "a0"
+    ],
+    "source_prologue": ".text\n_grader_entry:\n    jal ra, main\n    li a7, 93\n    ecall\n"
+  },
+  "tests": [
+    [
+      {
+        "a1": 2
+      },
+      {
+        "a1": -6
+      }
+    ],
+    [
+      {
+        "a1": 0
+      },
+      {
+        "a1": 13
+      }
+    ]
+  ],
+  "expected": [
+    "Case 1:\na0 = 13\nCase 2:\na0 = 5",
+    "Case 1:\na0 = 11\nCase 2:\na0 = 24"
+  ]
+}

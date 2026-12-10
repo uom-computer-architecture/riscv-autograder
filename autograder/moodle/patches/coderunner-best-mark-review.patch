@@ -1,0 +1,159 @@
+diff --git a/lang/en/qtype_coderunner.php b/lang/en/qtype_coderunner.php
+index 64040a41..76a038ae 100644
+--- a/lang/en/qtype_coderunner.php
++++ b/lang/en/qtype_coderunner.php
+@@ -1503,3 +1503,13 @@ $string['bulktestusecachelabel'] = 'Use grading cache: ';
+ $string['bulktestusecacheexplanation'] = 'Whether or not to use the Coderunner grading cache. Turning it off means that questions will always be run on the
+ jobe server. When doing multiple runs, this setting will help show issues with individual jobe servers when you are using a list of servers or a jobe proxy that is load sharing to multiple jobes. Deafult: true';
+ $string['bulktestallcachenotclearedmessage'] = '<b>Note:</b> Grading cache not cleared -- do it from admin-plugins-cache if you really want to clear the cache for all courses!';
++
++// Best-mark review policy.
++$string['bestmarkpolicy'] = 'This question keeps the best mark earned by a graded response, including the final submission. Later failing answers do not reduce that mark. The latest submitted answer and the most recent test results are labelled separately below.';
++$string['bestmarkanswer'] = 'Answer that earned the kept mark of {$a->mark} ({$a->response})';
++$string['latestanswerprompt'] = 'Latest submitted answer:';
++$string['latesttestresults'] = 'Most recent test results';
++$string['latestansweruntested'] = 'These results are for the most recent tested answer. The latest submitted edits were not tested.';
++$string['latesttestedanswer'] = 'Answer used for these test results';
++$string['numberedcheck'] = 'Check {$a}';
++$string['finalsubmission'] = 'final submission';
+diff --git a/renderer.php b/renderer.php
+index eb97caa8..dc559a3a 100644
+--- a/renderer.php
++++ b/renderer.php
+@@ -105,13 +105,34 @@ class qtype_coderunner_renderer extends qtype_renderer {
+             $qtext .= html_writer::end_tag('div');
+         }
+ 
++        $review = $this->best_mark_review($qa, $options);
++        if ($review) {
++            $qtext .= html_writer::div(get_string('bestmarkpolicy', 'qtype_coderunner'), 'alert alert-info');
++            if ($review->different) {
++                $title = get_string('bestmarkanswer', 'qtype_coderunner', (object) [
++                    'mark' => $qa->format_fraction_as_mark($qa->get_fraction(), $options->markdp),
++                    'response' => $review->label,
++                ]);
++                $content = html_writer::tag('summary', $title);
++                $content .= html_writer::tag('pre', s($review->bestqa->get_last_qt_var('answer')));
++                $display = $question->display_feedback();
++                if ($display == constants::FEEDBACK_SHOW ||
++                        ($display == constants::FEEDBACK_USE_QUIZ && $options->feedback)) {
++                    // Reuse the normal outcome renderer and its hidden-test rules.
++                    // Omit the summary's second diff button and associated duplicate ID.
++                    $content .= $this->specific_feedback($review->bestqa, false);
++                }
++                $qtext .= html_writer::tag('details', $content, ['class' => 'coderunner-best-mark mb-3', 'open' => 'open']);
++            }
++        }
++
+         $qtext .= html_writer::start_tag('div', ['class' => 'prompt']);
+ 
+         $responsefieldname = $qa->get_qt_field_name('answer');
+         $responsefieldid = 'id_' . $responsefieldname;
+         $answerprompt = html_writer::tag(
+             'label',
+-            get_string('answerprompt', 'qtype_coderunner'),
++            get_string($review ? 'latestanswerprompt' : 'answerprompt', 'qtype_coderunner'),
+             ['class' => 'answerprompt', 'for' => $responsefieldid]
+         );
+         $qtext .= $answerprompt;
+@@ -286,7 +307,78 @@ class qtype_coderunner_renderer extends qtype_renderer {
+                 $optionsclone->generalfeedback = 1;
+             }
+         }
+-        return parent::feedback($qa, $optionsclone);
++        $feedback = parent::feedback($qa, $optionsclone);
++        $review = $this->best_mark_review($qa, $options);
++        if ($review && $optionsclone->feedback && $qa->get_last_qt_var('_testoutcome')) {
++            $heading = html_writer::tag('h4', get_string('latesttestresults', 'qtype_coderunner'));
++            if ($review->latestqa->get_last_qt_var('answer') !== $qa->get_last_qt_var('answer')) {
++                $heading .= html_writer::div(get_string('latestansweruntested', 'qtype_coderunner'), 'alert alert-info');
++                $heading .= html_writer::tag('details',
++                    html_writer::tag('summary', get_string('latesttestedanswer', 'qtype_coderunner')) .
++                    html_writer::tag('pre', s($review->latestqa->get_last_qt_var('answer'))));
++            }
++            $feedback = $heading . $feedback;
++        }
++        return $feedback;
++    }
++
++    /**
++     * Identify the response that first earned the stored best mark. Fractions
++     * on later adaptive steps retain that mark even when the answer fails, so
++     * select the step where the cumulative mark increased, not the last step
++     * with the same fraction. Never regrade or infer marks from program output.
++     *
++     * @param question_attempt $qa the visible attempt (possibly restricted history).
++     * @param question_display_options $options the current review permissions.
++     * @return object|null historical attempts and labels, or no best-mark review.
++     */
++    protected function best_mark_review(question_attempt $qa, question_display_options $options) {
++        $q = $qa->get_question();
++        if (!$options->readonly || $options->marks < question_display_options::MARK_AND_MAX ||
++                ($q->parameters->review_mark_policy ?? '') !== 'best_check' ||
++                $qa->get_behaviour_name() !== 'adaptive_adapted_for_coderunner' ||
++                $qa->get_state()->is_commented() || $q->attachments ||
++                $qa->get_fraction() === null || $qa->get_fraction() <= 0) {
++            return null;
++        }
++        $previousbest = 0;
++        $bestseq = null;
++        $latestseq = null;
++        $label = '';
++        $checks = 0;
++        foreach ($qa->get_step_iterator() as $seq => $step) {
++            if ($step->has_qt_var('_testoutcome')) {
++                $latestseq = $seq;
++            }
++            if ($step->has_behaviour_var('submit') && !$step->get_behaviour_var('_precheck')) {
++                $checks++;
++            }
++            $fraction = $step->get_fraction();
++            if ($step->has_behaviour_var('_rawfraction') && !$step->get_behaviour_var('_precheck') &&
++                    $step->has_qt_var('_testoutcome') && $fraction > $previousbest &&
++                    abs($fraction - $qa->get_fraction()) < 0.0000001) {
++                $bestseq = $seq;
++                $label = $step->has_behaviour_var('finish')
++                    ? get_string('finalsubmission', 'qtype_coderunner')
++                    : get_string('numberedcheck', 'qtype_coderunner', $checks);
++            }
++            if ($fraction !== null) {
++                $previousbest = max($previousbest, $fraction);
++            }
++        }
++        if ($bestseq === null || $latestseq === null) {
++            return null; // No corresponding automatic result (e.g. a manual grade).
++        }
++        $preferred = $qa->get_behaviour()->preferredbehaviour;
++        $bestqa = new question_attempt_with_restricted_history($qa, $bestseq, $preferred);
++        $latestqa = new question_attempt_with_restricted_history($qa, $latestseq, $preferred);
++        return (object) [
++            'bestqa' => $bestqa,
++            'latestqa' => $latestqa,
++            'label' => $label,
++            'different' => $bestqa->get_last_qt_var('answer') !== $qa->get_last_qt_var('answer') ||
++                $bestqa->get_last_qt_var('_testoutcome') !== $qa->get_last_qt_var('_testoutcome'),
++        ];
+     }
+ 
+ 
+@@ -294,9 +386,10 @@ class qtype_coderunner_renderer extends qtype_renderer {
+      * Generate the specific feedback. This is feedback that varies according to
+      * the response the student gave.
+      * @param question_attempt $qa the question attempt to display.
++     * @param bool $showsummary include the interactive summary for the main result only.
+      * @return string HTML fragment.
+      */
+-    protected function specific_feedback(question_attempt $qa) {
++    protected function specific_feedback(question_attempt $qa, $showsummary = true) {
+         global $COURSE;
+         $toserialised = $qa->get_last_qt_var('_testoutcome');
+         if (!$toserialised) { // Something broke?
+@@ -373,7 +466,7 @@ class qtype_coderunner_renderer extends qtype_renderer {
+         // Suppress when previous errors have already said enough or it's
+         // an output only question.
+         if (
+-            !$outcome->has_syntax_error() &&
++            $showsummary && !$outcome->has_syntax_error() &&
+              !$isprecheck &&
+              !$isoutputonly &&
+              !$outcome->is_ungradable() &&

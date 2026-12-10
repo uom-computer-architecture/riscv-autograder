@@ -1,0 +1,31 @@
+# Files that are executed inside Linux containers must keep LF endings.
+# Git's autocrlf conversion had rewritten bootstrap.sh with CRLF, which made
+# the container fail with `set: pipefail: invalid option name` -- the \r became
+# part of the option name.
+*.sh            text eol=lf
+Dockerfile*     text eol=lf
+*.Dockerfile    text eol=lf
+*.py            text eol=lf
+*.php           text eol=lf
+
+# The Ripes patch is applied by `git apply` INSIDE the build container. A CRLF
+# copy fails with "patch does not apply" against the LF sources, and the error
+# points at the source file rather than at the line endings. This is the one
+# that actually broke a build.
+# Unified patches prefix empty context lines with a space; preserve that syntax.
+*.patch         text eol=lf whitespace=-blank-at-eol
+
+# Config bind-mounted into the Linux containers.
+*.yml           text eol=lf
+*.ini           text eol=lf
+*.cnf           text eol=lf
+*.conf          text eol=lf
+
+# Assembly and C are compiled by the RISC-V toolchain in the container.
+*.s             text eol=lf
+*.S             text eol=lf
+*.c             text eol=lf
+
+# Moodle question XML is imported verbatim; keep it stable across platforms.
+*.xml           text eol=lf
+*.json          text eol=lf

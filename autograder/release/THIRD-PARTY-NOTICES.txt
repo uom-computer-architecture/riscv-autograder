@@ -1,0 +1,23 @@
+Ripes CLI native distribution
+
+Ripes and VSRTL retain their original MIT notices. Build dependencies retain
+their individual notices in the corresponding-source archive. Qt 6.10.3 and
+ICU 73.2 license texts are installed under /opt/qt/licenses. Qt Charts uses
+GPLv3 in this open-source build; other Qt modules include LGPLv3/GPLv3 and
+third-party notices. Distribution of the linked executable is subject to the
+applicable GPLv3 terms; original source-file licenses are preserved.
+
+Matching sources are provided on the same release page:
+  ripes-corresponding-source-<commit>.tar.gz (Ripes, nested submodules,
+    fetched build dependencies, and build/packaging instructions)
+  qt-everywhere-src-6.10.3.tar.xz (official matching Qt sources)
+  icu4c-73_2-src.tgz (matching bundled ICU sources)
+
+The Qt libraries are dynamically linked and may be replaced with compatible
+locally rebuilt versions. The native archive contains no compiler or Qt SDK.
+Use the Ubuntu 22.04 build instructions supplied with the sources to rebuild
+Ripes. Build Qt/ICU using the upstream instructions in their source archives.
+
+Qt Charts licensing: https://doc.qt.io/qt-6.5/qtcharts-index.html#licenses
+Qt sources: https://download.qt.io/archive/qt/6.10/6.10.3/single/
+ICU sources: https://github.com/unicode-org/icu/releases/tag/release-73-2

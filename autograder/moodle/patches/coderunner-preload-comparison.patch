@@ -1,0 +1,61 @@
+diff --git a/lang/en/qtype_coderunner.php b/lang/en/qtype_coderunner.php
+index 64040a41..e8da4bb9 100644
+--- a/lang/en/qtype_coderunner.php
++++ b/lang/en/qtype_coderunner.php
+@@ -51,6 +51,7 @@ $string['answer'] = 'Sample answer';
+ $string['answerprompt'] = 'Answer:';
+ $string['answer_help'] = 'A sample answer can be entered here and used for checking by the question author and optionally shown to students during review. It is also used by the bulk tester script. The correctness of a non-empty answer is checked when saving unless \'Validate on save\' is unchecked';
+ $string['answerunchanged'] = 'You must complete or edit the preloaded answer.';
++$string['answerunchangedformatting'] = 'Your answer still matches the starter code. Blank lines or indentation do not count as a solution. Add your solution before checking.';
+ $string['answerrequired'] = 'Please provide a non-empty answer';
+ $string['answertooshort'] = 'Answer too short. Must be at least {$a} characters.';
+ $string['atleastonetest'] = 'You must provide at least one test case for this question.';
+diff --git a/question.php b/question.php
+index 4554999d..80e2f2f8 100644
+--- a/question.php
++++ b/question.php
+@@ -640,13 +640,43 @@ class qtype_coderunner_question extends question_graded_automatically {
+                 return get_string('answerrequired', 'qtype_coderunner');
+             } else if (strlen($response['answer']) < constants::FUNC_MIN_LENGTH) {
+                 return get_string('answertooshort', 'qtype_coderunner', constants::FUNC_MIN_LENGTH);
+-            } else if (trim($response['answer']) == trim($this->answerpreload)) {
++            } else if ($this->is_unchanged_preload($response['answer'])) {
++                if (($this->parameters->preload_comparison ?? '') === 'trim_lines') {
++                    return get_string('answerunchangedformatting', 'qtype_coderunner');
++                }
+                 return get_string('answerunchanged', 'qtype_coderunner');
+             }
+         }
+         return '';  // All good.
+     }
+ 
++    /**
++     * Compare with the preload for answer validation only. Languages where
++     * blank lines and indentation are insignificant may opt in through the
++     * template parameter preload_comparison = "trim_lines". Keep the default
++     * comparison for languages such as Python, where indentation matters.
++     * Neither the stored response nor the source sent to the sandbox changes.
++     */
++    private function is_unchanged_preload(string $answer): bool {
++        if (($this->parameters->preload_comparison ?? '') !== 'trim_lines') {
++            return trim($answer) == trim($this->answerpreload);
++        }
++        return self::preload_lines($answer) === self::preload_lines($this->answerpreload);
++    }
++
++    /** Trim horizontal whitespace at line edges and omit empty lines. */
++    private static function preload_lines(string $source): array {
++        $lines = explode("\n", str_replace(["\r\n", "\r"], "\n", $source));
++        $result = [];
++        foreach ($lines as $line) {
++            $line = trim($line, " \t");
++            if ($line !== '') {
++                $result[] = $line;
++            }
++        }
++        return $result;
++    }
++
+     // Return true iff the given filename is valid, meaning it matches the
+     // regex (if given), contains only alphanumerics plus '-', '_' and '.',
+     // doesn't clash with any of the support files and doesn't

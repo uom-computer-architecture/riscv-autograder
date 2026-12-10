@@ -1,0 +1,15 @@
+# Local reproduction of the ubuntu-22.04 GitHub Actions build.
+# Mount the checkout at /repo:ro, an output volume at /build, and (optionally)
+# an existing Qt 6.10.3 SDK at /opt/qt/6.10.3/gcc_64 to avoid downloading it again.
+FROM ubuntu:22.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential g++-11 cmake ninja-build git ca-certificates python3 python3-venv \
+    libgl1-mesa-dev libopengl-dev libegl1 libglx0 libxkbcommon-x11-0 libpulse-dev \
+    libfontconfig1-dev libfreetype-dev libdbus-1-3 libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+COPY build-requirements.txt /tmp/build-requirements.txt
+RUN python3 -m venv /opt/aqt && /opt/aqt/bin/pip install --no-cache-dir -r /tmp/build-requirements.txt
+ENV PATH=/opt/aqt/bin:$PATH
+ENV QT_ROOT=/opt/qt/6.10.3/gcc_64
+WORKDIR /repo

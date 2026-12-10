@@ -1,0 +1,123 @@
+# Self-hosted Moodle + CodeRunner + Jobe(+ripes-cli) stack, per
+# docs/auto-grader-architecture.md sections 3 and 5.
+#
+# Adapted from trampgeek/docker_moodle_coderunner
+# (https://github.com/trampgeek/docker_moodle_coderunner), the reference
+# "Moodle + CodeRunner + Jobe" testing deployment, with two changes:
+#   1. moodle-bootstrap fetches Moodle + the two required plugins and runs
+#      the CLI installer, so `docker compose up` alone is enough (the
+#      upstream recipe expects a human to download Moodle and click through
+#      the web installer by hand).
+#   2. docker-moodle-jobe is our own image (riscv-jobe:8e5c6aa), which extends
+#      trampgeek/jobeinabox with the patched ripes-cli binary and the RISC-V
+#      GCC toolchain -- see Dockerfile.jobe. It deliberately contains no lab
+#      data and no grading harness: those live in the CodeRunner question and
+#      prototype, so a lab change never touches this image. The tag is the
+#      Ripes commit the binary was built from.
+#
+# Build the two images this depends on first:
+#   docker build -f ../container/Dockerfile.ripes -t riscv-ripes-cli:8e5c6aa ..
+#   docker build -f ../container/Dockerfile.jobe  -t riscv-jobe:8e5c6aa ..
+#
+# Then:
+#   docker compose up -d
+#   # wait for moodle-bootstrap to finish (docker compose logs -f moodle-bootstrap)
+#   # visit http://localhost:8088  (admin / AdminPass123!)
+
+services:
+  docker-moodle-app:
+    build:
+      context: PHP/
+      dockerfile: PHP.Dockerfile
+    restart: unless-stopped
+    container_name: docker-moodle-app
+    volumes:
+      - moodle-src:/var/www/html
+      - moodle-data:/var/www/moodledata
+      - ../:/repo:ro
+      - ./scripts:/scripts:ro
+      - ./conf/local.ini:/usr/local/etc/php/php.ini
+    networks:
+      - docker_moodle
+      - docker_jobe
+    depends_on:
+      docker-moodle-db:
+        condition: service_started
+      moodle-bootstrap:
+        condition: service_completed_successfully
+
+  docker-moodle-web:
+    image: nginx:1.27
+    restart: unless-stopped
+    container_name: docker-moodle-web
+    volumes:
+      - ./conf/nginx.conf:/etc/nginx/nginx.conf:ro
+      - moodle-src:/var/www/html:ro
+      - moodle-data:/var/www/moodledata:ro
+    ports:
+      - "8088:8088"
+    networks:
+      - docker_moodle
+    depends_on:
+      - docker-moodle-app
+
+  docker-moodle-db:
+    image: mariadb:11.2.2-jammy
+    restart: unless-stopped
+    container_name: docker-moodle-db
+    environment:
+      - MYSQL_USER=moodledude
+      - MYSQL_PASSWORD=mysecretpassword
+      - MYSQL_DATABASE=moodle
+      - MYSQL_ALLOW_EMPTY_PASSWORD=true
+    volumes:
+      - moodle-db:/var/lib/mysql
+      - ./conf/mycustom.cnf:/etc/mysql/conf.d/custom.cnf
+    expose:
+      - "3306"
+    networks:
+      - docker_moodle
+
+  docker-moodle-jobe:
+    image: riscv-jobe:8e5c6aa
+    container_name: docker-moodle-jobe
+    restart: unless-stopped
+    networks:
+      - docker_jobe
+
+  # One-shot: clones Moodle + plugins into moodle-src (if not already there)
+  # and runs the CLI installer against docker-moodle-db. Exits 0 when done;
+  # docker-moodle-app waits on that before starting php-fpm.
+  moodle-bootstrap:
+    build:
+      context: PHP/
+      dockerfile: PHP.Dockerfile
+    container_name: moodle-bootstrap
+    volumes:
+      - moodle-src:/var/www/html
+      - moodle-data:/var/www/moodledata
+      - ./bootstrap/bootstrap.sh:/bootstrap.sh:ro
+      - ./patches:/coderunner-patches:ro
+      - ./conf/local.ini:/usr/local/etc/php/php.ini
+    environment:
+      - JOBE_HOST=docker-moodle-jobe
+      - WWWROOT=http://localhost:8088
+      - DB_HOST=docker-moodle-db
+      - DB_NAME=moodle
+      - DB_USER=moodledude
+      - DB_PASS=mysecretpassword
+      - ADMIN_PASS=AdminPass123!
+    entrypoint: ["bash", "/bootstrap.sh"]
+    networks:
+      - docker_moodle
+    depends_on:
+      - docker-moodle-db
+
+volumes:
+  moodle-src:
+  moodle-data:
+  moodle-db:
+
+networks:
+  docker_moodle:
+  docker_jobe:

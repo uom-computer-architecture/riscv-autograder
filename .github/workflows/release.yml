@@ -1,0 +1,79 @@
+name: Publish native Jobe release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing stable vX.Y.Z tag (published versions cannot be overwritten)'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-release-${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    runs-on: ubuntu-22.04
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      commit: ${{ steps.tag.outputs.commit }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - id: tag
+        name: Resolve an existing stable tag
+        env:
+          REQUESTED_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, sys
+          sys.path.insert(0, 'autograder/release')
+          from publish import tag_commit
+          tag = os.environ['REQUESTED_TAG']
+          if not re.fullmatch(r'v\d+\.\d+\.\d+', tag):
+              raise SystemExit('Use an existing stable vX.Y.Z tag')
+          commit = tag_commit(os.environ['GITHUB_REPOSITORY'], tag)
+          existing = subprocess.run(['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/releases/tags/{tag}"],
+                                    capture_output=True, text=True)
+          if existing.returncode == 0 and not json.loads(existing.stdout)['draft']:
+              raise SystemExit('Version already published; use a new stable version tag')
+          if existing.returncode and 'HTTP 404' not in existing.stderr:
+              raise SystemExit(existing.stderr)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              out.write(f'tag={tag}\ncommit={commit}\n')
+          PY
+
+  verify:
+    needs: resolve
+    uses: ./.github/workflows/build-native-release.yml
+    with:
+      ref: ${{ needs.resolve.outputs.commit }}
+      tag: ${{ needs.resolve.outputs.tag }}
+
+  publish:
+    needs: [resolve, verify]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: native-delivery
+          path: ${{ runner.temp }}/delivery
+      - name: Publish complete verified assets last
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+        run: python3 autograder/release/publish.py --directory "$RUNNER_TEMP/delivery" --tag "$RELEASE_TAG"

@@ -1,0 +1,12 @@
+[
+  {
+    "name": "qt-everywhere-src-6.10.3.tar.xz",
+    "url": "https://download.qt.io/archive/qt/6.10/6.10.3/single/qt-everywhere-src-6.10.3.tar.xz",
+    "sha256": "cbc81e726b0ff3c0cdb0219bf74545e91cec013c4a8503c20f93f83d73dff5d2"
+  },
+  {
+    "name": "icu4c-73_2-src.tgz",
+    "url": "https://github.com/unicode-org/icu/releases/download/release-73-2/icu4c-73_2-src.tgz",
+    "sha256": "818a80712ed3caacd9b652305e01afc7fa167e6f2e94996da44b90c2ab604ce1"
+  }
+]

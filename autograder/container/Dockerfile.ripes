@@ -1,0 +1,123 @@
+# Builds ripes-cli: our patched fork of mortbopet/Ripes, headless (offscreen
+# Qt platform), for use as a grading backend inside a Jobe sandbox container.
+#
+# Source: the `ripes-src` submodule -> uom-computer-architecture/Ripes, branch
+# cs2053, branched from mainline mortbopet/Ripes @ 57a7e0f. It adds memory-dump
+# telemetry (--memdump), pre-run memory injection (--datainit), a deterministic
+# cycle bound (--max-cycles), a JSON-key fix (key() instead of prettyKey()), and
+# a fix for a pre-existing upstream bug where decodeRadixValue (src/radix.cpp)
+# rejected negative decimals passed to --reginit/--datainit. It also writes a
+# JSON result on every outcome (assembly errors with line numbers included),
+# words assembler errors for students, and never blocks on a syscall headless.
+#
+# One commit per change, so `git log 57a7e0f..cs2053` in the submodule is the
+# changelog, and individual fixes can be cherry-picked upstream.
+#
+# NO C TOOLCHAIN. This image assembles RISC-V; it does not compile C. The C
+# source lane was removed from this integration -- CodeRunner grades C natively, so
+# routing it through Ripes bought nothing and cost a ~1 GB RISC-V gcc in an
+# image UoM IT has to accept. If C is ever revived, note that it is NOT a
+# matter of apt-installing a compiler: Ubuntu's `gcc-riscv64-unknown-elf` ships
+# no runtime, the `picolibc-riscv64-unknown-elf` + `--specs=picolibc.specs`
+# workaround gets past "cannot find crt0.o" only to fail linking with
+# "undefined reference to `stdout'", and the only thing that worked was the
+# prebuilt sifive/freedom-tools toolchain that Ripes' own docs
+# (docs/c_programming.md) recommend. That plus pre-seeding `compiler_path` into
+# Ripes.conf, because CCManager's autodetection does not work headless. All
+# established the hard way -- see ../docs/gotchas.md before re-adding any of it.
+#
+# Upstream Ripes requires Qt 6.8 or newer. We pin the Qt version used by
+# upstream CI for reproducible builds.
+#
+# Build (from repo root):
+#   docker build -f container/Dockerfile.ripes -t riscv-ripes-cli:8e5c6aa .
+
+FROM ubuntu:24.04 AS build
+
+ENV DEBIAN_FRONTEND=noninteractive
+ARG QT_VERSION=6.10.3
+
+# Runtime X11/xcb libs are listed here too (not just build tools) because
+# Qt's own CI (.github/workflows/test.yml) installs the identical set
+# alongside aqtinstall -- Qt6, even in "offscreen" mode, dynamically links
+# against them.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential cmake ninja-build git ca-certificates wget \
+      python3 python3-pip \
+      libgl1-mesa-dev libxkbcommon-x11-0 libpulse-dev \
+      libfontconfig1-dev libfreetype-dev \
+      libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 \
+      libxcb-xinerama0 libxcb-composite0 libxcb-cursor0 libxcb-damage0 \
+      libxcb-dpms0 libxcb-dri2-0 libxcb-dri3-0 libxcb-ewmh2 libxcb-glx0 \
+      libxcb-present0 libxcb-randr0 libxcb-record0 libxcb-render0 libxcb-res0 \
+      libxcb-screensaver0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-util1 \
+    && pip3 install --no-cache-dir --break-system-packages aqtinstall \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN aqt install-qt linux desktop ${QT_VERSION} linux_gcc_64 -m qtcharts -O /opt/qt
+ENV CMAKE_PREFIX_PATH=/opt/qt/${QT_VERSION}/gcc_64
+
+WORKDIR /src
+
+# The source comes from the ripes-src submodule, NOT a clone plus a patch. The
+# submodule pointer is the single source of truth for which Ripes this image
+# contains: `git submodule status` in the parent repo tells you exactly, and
+# the fork's history says what was changed and why, one commit per feature.
+#
+# It also removes a whole failure mode. The previous arrangement applied a
+# patch with `git apply` inside this container, which broke whenever the patch
+# file picked up CRLF line endings on a Windows checkout -- reporting
+# "patch does not apply" against a source file that was perfectly fine.
+COPY ripes-src/ /src/
+
+# An uninitialised submodule is an empty directory, and cmake's failure for
+# that is unhelpful. Say the actual problem instead.
+RUN test -f /src/CMakeLists.txt || ( \
+      echo "ERROR: ripes-src/ is empty -- the submodule was never initialised." >&2; \
+      echo "Run: git submodule update --init --recursive" >&2; \
+      false )
+
+RUN cmake -GNinja \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DRIPES_BUILD_TESTS=OFF \
+      -DVSRTL_BUILD_TESTS=OFF \
+      . \
+    && ninja
+
+# ---------------------------------------------------------------------------
+# Runtime layer: the binary plus the aqt-installed Qt shared libraries it was
+# linked against (NOT the distro Qt6 packages -- see the note above) and the
+# same runtime X11/xcb libs as the build stage.
+FROM ubuntu:24.04
+ARG RIPES_REVISION=8e5c6aae41e3812867e783a15b0b890581f8bb73
+LABEL org.opencontainers.image.revision=$RIPES_REVISION
+LABEL org.opencontainers.image.source="https://github.com/uom-computer-architecture/Ripes"
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV QT_QPA_PLATFORM=offscreen
+ARG QT_VERSION=6.10.3
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      libgl1 libopengl0 libegl1 libglx0 libgbm1 libxkbcommon-x11-0 libpulse0 \
+      libfontconfig1 libfreetype6 libdbus-1-3 libglib2.0-0 \
+      libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 \
+      libxcb-xinerama0 libxcb-composite0 libxcb-cursor0 libxcb-damage0 \
+      libxcb-dpms0 libxcb-dri2-0 libxcb-dri3-0 libxcb-ewmh2 libxcb-glx0 \
+      libxcb-present0 libxcb-randr0 libxcb-record0 libxcb-render0 libxcb-res0 \
+      libxcb-screensaver0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-util1 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=build /opt/qt/${QT_VERSION}/gcc_64/lib /opt/qt/lib
+COPY --from=build /opt/qt/${QT_VERSION}/gcc_64/plugins /opt/qt/plugins
+ENV LD_LIBRARY_PATH=/opt/qt/lib
+ENV QT_PLUGIN_PATH=/opt/qt/plugins
+
+COPY --from=build /src/Ripes /usr/local/bin/ripes-cli
+
+# Ripes/Qt want a writable HOME for QSettings; the Jobe container overrides
+# this per-job (jobe00..jobe09 sandbox users), this default is for smoke
+# testing the image standalone.
+ENV HOME=/tmp/ripes-home
+RUN mkdir -p "$HOME"
+
+ENTRYPOINT ["/usr/local/bin/ripes-cli", "--mode", "cli"]

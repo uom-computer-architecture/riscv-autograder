@@ -1,0 +1,10 @@
+# Verification fixture only: install the delivered tarball into stock Jobe.
+# The release assets contain no replacement Jobe image.
+FROM trampgeek/jobeinabox@sha256:b442c8e63f016ff33aa2b6f28c36abc8ebd30cbb39e8e025cadeec2107c5ce85
+COPY runtime/ /tmp/native-runtime/
+COPY system-deps.sh /tmp/system-deps.sh
+RUN apt-get update && apt-get install -y --no-install-recommends $(sh /tmp/system-deps.sh) \
+    && cp -a /tmp/native-runtime/usr/local/bin/ripes-cli /usr/local/bin/ \
+    && mkdir -p /opt/qt \
+    && cp -a /tmp/native-runtime/opt/qt/. /opt/qt/ \
+    && rm -rf /var/lib/apt/lists/* /tmp/native-runtime /tmp/system-deps.sh

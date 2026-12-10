@@ -1,0 +1,21 @@
+.vscode/
+.claude/
+.mcp.json
+
+# Docker build transcripts
+*_build.log
+
+# Scratch space for throwaway files; anything worth keeping belongs in the repo
+tmp/
+
+# Python
+__pycache__/
+*.pyc
+
+# Build artefacts for handoff (rebuildable; not source)
+dist/
+
+# Student submissions and exam material pulled from Moodle for audits. Never commit.
+tmp-analysis/
+docs/reports/**/data/
+*_extract.json

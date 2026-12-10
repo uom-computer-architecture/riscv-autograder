@@ -1,0 +1,44 @@
+{
+  "title": "Synthetic memory checkpoint",
+  "prompt": "Store seed + 9 in cell, mark the next instruction with # @checkpoint stored, then clear cell and exit.",
+  "config": {
+    "lane": "abi",
+    "processor": "RV32_SS",
+    "max_cycles": 500,
+    "inputs": {
+      "seed": {
+        "type": "word"
+      }
+    },
+    "outputs": {
+      "cell": {
+        "type": "word"
+      }
+    },
+    "checkpoints": {
+      "stored": {
+        "outputs": {
+          "cell": {
+            "type": "word"
+          }
+        }
+      }
+    }
+  },
+  "tests": [
+    {
+      "seed": 4
+    },
+    {
+      "seed": -12
+    },
+    {
+      "seed": 0
+    }
+  ],
+  "expected": [
+    "cell = 0\nCheckpoint stored (visit 1)\ncell = 13",
+    "cell = 0\nCheckpoint stored (visit 1)\ncell = -3",
+    "cell = 0\nCheckpoint stored (visit 1)\ncell = 9"
+  ]
+}

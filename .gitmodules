@@ -1,0 +1,3 @@
+[submodule "autograder/ripes-src"]
+	path = autograder/ripes-src
+	url = https://github.com/uom-computer-architecture/Ripes.git
