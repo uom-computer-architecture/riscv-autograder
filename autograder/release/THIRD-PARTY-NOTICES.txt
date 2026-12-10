@@ -1,5 +1,10 @@
 Ripes CLI native distribution
 
+The original grader code and release tooling are MIT licensed. The grader's
+LICENSE is supplied separately from third-party notices. CodeRunner patches
+retain the applicable upstream licensing terms. This grant does not replace
+the licenses of the simulator, its libraries or other third-party code.
+
 Ripes and VSRTL retain their original MIT notices. Build dependencies retain
 their individual notices in the corresponding-source archive. Qt 6.10.3 and
 ICU 73.2 license texts are installed under /opt/qt/licenses. Qt Charts uses
